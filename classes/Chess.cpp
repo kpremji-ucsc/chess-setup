@@ -52,15 +52,64 @@ void Chess::setUpBoard()
 }
 
 void Chess::FENtoBoard(const std::string& fen) {
-    // convert a FEN string to a board
-    // FEN is a space delimited string with 6 fields
-    // 1: piece placement (from white's perspective)
-    // NOT PART OF THIS ASSIGNMENT BUT OTHER THINGS THAT CAN BE IN A FEN STRING
-    // ARE BELOW
-    // 2: active color (W or B)
-    // 3: castling availability (KQkq or -)
-    // 4: en passant target square (in algebraic notation, or -)
-    // 5: halfmove clock (number of halfmoves since the last capture or pawn advance)
+    _grid->forEachSquare([](ChessSquare* square, int x, int y) {
+        square->setBit(nullptr);
+    });
+
+    std::string boardPosition = fen;
+    size_t spacePos = fen.find(' ');
+    if (spacePos != std::string::npos) {
+        boardPosition = fen.substr(0, spacePos);
+    }
+
+    int currentRank = 7;
+    int currentFile = 0;
+
+    for (char c : boardPosition) {
+        if (c == '/') {
+            currentRank--;
+            currentFile = 0;
+        }
+        else if (c >= '1' && c <= '8') {
+            int emptySquares = c - '0';
+            currentFile += emptySquares;
+        }
+        else {
+            ChessPiece pieceType = NoPiece;
+            int playerNumber = 0;
+
+            bool isWhite = (c >= 'A' && c <= 'Z');
+            playerNumber = isWhite ? 0 : 1;
+
+            char pieceChar = isWhite ? c : (c - 'a' + 'A');
+
+            switch (pieceChar) {
+                case 'P': pieceType = Pawn; break;
+                case 'N': pieceType = Knight; break;
+                case 'B': pieceType = Bishop; break;
+                case 'R': pieceType = Rook; break;
+                case 'Q': pieceType = Queen; break;
+                case 'K': pieceType = King; break;
+                default:
+                    currentFile++;
+                    continue;
+            }
+
+            if (pieceType != NoPiece && currentFile < 8 && currentRank >= 0) {
+                Bit* piece = PieceForPlayer(playerNumber, pieceType);
+                int gameTag = pieceType + (playerNumber * 128);
+                piece->setGameTag(gameTag);
+
+                ChessSquare* square = _grid->getSquare(currentFile, currentRank);
+                if (square) {
+                    piece->setPosition(square->getPosition());
+                    square->setBit(piece);
+                }
+            }
+
+            currentFile++;
+        }
+    }
 }
 
 bool Chess::actionForEmptyHolder(BitHolder &holder)
